@@ -5,6 +5,8 @@ const path = require('path');
 
 const nativeModulePath = path.join(__dirname, '..', 'native-module');
 const buildAllMacTargets = process.env.NATIVELY_BUILD_ALL_MAC_ARCHES === '1';
+const napiWrapperFlags = '--no-js --dts target/napi/index.d.ts';
+const napiGeneratedTypesDir = path.join(nativeModulePath, 'target', 'napi');
 
 function verifyArtifacts(expectedArtifacts) {
   const missing = expectedArtifacts.filter((file) => !fs.existsSync(path.join(nativeModulePath, file)));
@@ -22,6 +24,10 @@ function verifyArtifacts(expectedArtifacts) {
 function runCommand(command, extraEnv = {}) {
   console.log(`> ${command}`);
   execSync(command, { stdio: 'inherit', cwd: nativeModulePath, env: { ...process.env, ...extraEnv } });
+}
+
+function prepareGeneratedTypesDir() {
+  fs.mkdirSync(napiGeneratedTypesDir, { recursive: true });
 }
 
 // Resolve the actual clang runtime lib path (Xcode version changes across machines).
@@ -86,6 +92,7 @@ function fixMacOSDylibPaths(nodeFilePath) {
 }
 
 if (os.platform() === 'darwin') {
+  prepareGeneratedTypesDir();
   const macTargets = buildAllMacTargets
     ? ['x86_64-apple-darwin', 'aarch64-apple-darwin']
     : [os.arch() === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin'];
@@ -115,7 +122,7 @@ if (os.platform() === 'darwin') {
 
     console.log(`\n--- Building for ${target} ---`);
     const extraEnv = clangLibPath ? { LIBRARY_PATH: clangLibPath } : {};
-    runCommand(`npx napi build --platform --target ${target} --release`, extraEnv);
+    runCommand(`npx napi build --platform --target ${target} --release ${napiWrapperFlags}`, extraEnv);
   }
 
   // Fix hardcoded absolute paths in .node binaries
@@ -129,7 +136,8 @@ if (os.platform() === 'darwin') {
 
 } else {
   console.log(`Building for current platform: ${os.platform()}`);
-  runCommand('npx napi build --platform --release');
+  prepareGeneratedTypesDir();
+  runCommand(`npx napi build --platform --release ${napiWrapperFlags}`);
 
   const artifactMap = {
     win32: {

@@ -16,7 +16,6 @@ const root = path.resolve(__dirname, '..');
 
 const TARGETS = [
   'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
-  'node_modules/keytar/build/Release/keytar.node',
 ];
 
 function detectHardwareArch() {
